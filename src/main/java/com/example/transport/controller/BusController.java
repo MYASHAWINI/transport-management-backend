@@ -1,0 +1,38 @@
+package com.example.transport.controller;
+
+import com.example.transport.entity.Bus;
+import com.example.transport.service.BusService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.web.bind.annotation.*;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/api/buses")
+@RequiredArgsConstructor
+public class BusController {
+    private final BusService busService;
+
+    @GetMapping
+    public List<Bus> getAllBuses() {
+        return busService.getAllBuses();
+    }
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public Bus createBus(@RequestBody Bus bus) {
+        return busService.createBus(bus);
+    }
+
+    @PutMapping("/{id}")
+    public Bus updateBus(@PathVariable Long id, @RequestBody Bus bus) {
+        return busService.updateBus(id, bus);
+    }
+
+    @DeleteMapping("/{id}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void deleteBus(@PathVariable Long id) {
+        busService.deleteBus(id);
+    }
+}
