@@ -1,0 +1,11 @@
+# Ignore Maven build outputs
+/target/
+
+# IntelliJ / VS Code
+/.idea/
+*.iml
+.vscode/
+
+# OS files
+.DS_Store
+Thumbs.db
