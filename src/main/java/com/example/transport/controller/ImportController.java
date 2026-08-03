@@ -17,6 +17,7 @@ import org.springframework.web.multipart.MultipartFile;
 
 import com.example.transport.entity.Bus;
 import com.example.transport.repository.BusRepository;
+import com.example.transport.controller.dto.ImportResult;
 
 import java.io.InputStream;
 import java.util.ArrayList;
@@ -45,6 +46,7 @@ public class ImportController {
         }
 
         List<Bus> saved = new ArrayList<>();
+        int skipped = 0;
         try (InputStream is = file.getInputStream(); Workbook wb = new XSSFWorkbook(is)) {
             Sheet sheet = wb.getSheetAt(0);
             boolean first = true;
@@ -56,6 +58,12 @@ public class ImportController {
                     log.info("Skipping empty row or missing busNumber at row {}", row.getRowNum()+1);
                     continue;
                 }
+                // deduplicate by busNumber
+                java.util.Optional<Bus> existing = busRepository.findByBusNumber(busNumber.trim());
+                if (existing.isPresent()) {
+                    skipped++;
+                    continue;
+                }
                 Bus b = new Bus();
                 b.setBusNumber(busNumber.trim());
                 b.setEngineNumber(getString(row, 1));
@@ -65,7 +73,7 @@ public class ImportController {
                 b.setStatus(getString(row, 4));
                 saved.add(busRepository.save(b));
             }
-            return ResponseEntity.ok(saved);
+            return ResponseEntity.ok(new ImportResult(saved.size(), skipped, saved));
         } catch (Exception e) {
             log.error("Failed to import buses", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("import failed: " + e.getMessage());

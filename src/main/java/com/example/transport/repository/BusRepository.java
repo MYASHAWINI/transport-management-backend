@@ -6,4 +6,5 @@ import org.springframework.stereotype.Repository;
 
 @Repository
 public interface BusRepository extends JpaRepository<Bus, Long> {
+	java.util.Optional<Bus> findByBusNumber(String busNumber);
 }
