@@ -36,7 +36,8 @@ public class ImportController {
 
     @PostMapping("/buses")
     @Transactional
-    public ResponseEntity<?> importBuses(@RequestParam("file") MultipartFile file) {
+    public ResponseEntity<?> importBuses(@RequestParam("file") MultipartFile file,
+                                         @RequestParam(value = "mode", defaultValue = "overwrite") String mode) {
         if (file == null || file.isEmpty()) {
             return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("file is required");
         }
@@ -47,6 +48,7 @@ public class ImportController {
 
         List<Bus> saved = new ArrayList<>();
         int updated = 0;
+        int skipped = 0;
         try (InputStream is = file.getInputStream(); Workbook wb = new XSSFWorkbook(is)) {
             Sheet sheet = wb.getSheetAt(0);
             boolean first = true;
@@ -62,6 +64,10 @@ public class ImportController {
                 java.util.Optional<Bus> existing = busRepository.findByBusNumber(busNumber.trim());
                 Bus b;
                 if (existing.isPresent()) {
+                    if ("skip".equalsIgnoreCase(mode)) {
+                        skipped++;
+                        continue;
+                    }
                     b = existing.get();
                     b.setEngineNumber(getString(row, 1));
                     b.setRouteName(getString(row, 2));
@@ -82,7 +88,7 @@ public class ImportController {
             }
             // created = total saved - updated
             int created = saved.size() - updated;
-            return ResponseEntity.ok(new ImportResult(created, updated, saved));
+            return ResponseEntity.ok(new ImportResult(created, updated, skipped, saved));
         } catch (Exception e) {
             log.error("Failed to import buses", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("import failed: " + e.getMessage());
