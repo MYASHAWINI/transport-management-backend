@@ -4,8 +4,11 @@ import org.apache.poi.ss.usermodel.Row;
 import org.apache.poi.ss.usermodel.Sheet;
 import org.apache.poi.ss.usermodel.Workbook;
 import org.apache.poi.xssf.usermodel.XSSFWorkbook;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
@@ -24,39 +27,73 @@ import java.util.List;
 public class ImportController {
 
     private final BusRepository busRepository;
+    private final Logger log = LoggerFactory.getLogger(ImportController.class);
 
     public ImportController(BusRepository busRepository) {
         this.busRepository = busRepository;
     }
 
     @PostMapping("/buses")
+    @Transactional
     public ResponseEntity<?> importBuses(@RequestParam("file") MultipartFile file) {
+        if (file == null || file.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("file is required");
+        }
+        String filename = file.getOriginalFilename();
+        if (filename == null || !(filename.endsWith(".xlsx") || filename.endsWith(".xls"))) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body("unsupported file type, expected .xlsx or .xls");
+        }
+
         List<Bus> saved = new ArrayList<>();
         try (InputStream is = file.getInputStream(); Workbook wb = new XSSFWorkbook(is)) {
             Sheet sheet = wb.getSheetAt(0);
             boolean first = true;
             for (Row row : sheet) {
                 if (first) { first = false; continue; } // skip header
+                if (row == null) continue;
+                String busNumber = getString(row, 0);
+                if (busNumber == null || busNumber.isBlank()) {
+                    log.info("Skipping empty row or missing busNumber at row {}", row.getRowNum()+1);
+                    continue;
+                }
                 Bus b = new Bus();
-                b.setBusNumber(getString(row, 0));
+                b.setBusNumber(busNumber.trim());
                 b.setEngineNumber(getString(row, 1));
                 b.setRouteName(getString(row, 2));
-                b.setSeatCapacity(getInt(row, 3));
+                Integer seats = getInt(row, 3);
+                if (seats != null) b.setSeatCapacity(seats);
                 b.setStatus(getString(row, 4));
                 saved.add(busRepository.save(b));
             }
             return ResponseEntity.ok(saved);
         } catch (Exception e) {
-            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body(e.getMessage());
+            log.error("Failed to import buses", e);
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("import failed: " + e.getMessage());
         }
     }
 
     private String getString(Row row, int idx) {
-        if (row.getCell(idx) == null) return null;
-        return row.getCell(idx).toString();
+        try {
+            if (row.getCell(idx) == null) return null;
+            return row.getCell(idx).toString();
+        } catch (Exception e) {
+            return null;
+        }
     }
 
     private Integer getInt(Row row, int idx) {
-        try { return (int)row.getCell(idx).getNumericCellValue(); } catch (Exception e) { return null; }
+        try {
+            if (row.getCell(idx) == null) return null;
+            double v = row.getCell(idx).getNumericCellValue();
+            return (int) v;
+        } catch (Exception e) {
+            try {
+                String s = getString(row, idx);
+                if (s == null || s.isBlank()) return null;
+                return Integer.parseInt(s.replaceAll("\\.0$", ""));
+            } catch (Exception ex) {
+                return null;
+            }
+        }
     }
 }
