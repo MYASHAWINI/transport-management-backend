@@ -46,7 +46,7 @@ public class ImportController {
         }
 
         List<Bus> saved = new ArrayList<>();
-        int skipped = 0;
+        int updated = 0;
         try (InputStream is = file.getInputStream(); Workbook wb = new XSSFWorkbook(is)) {
             Sheet sheet = wb.getSheetAt(0);
             boolean first = true;
@@ -58,22 +58,31 @@ public class ImportController {
                     log.info("Skipping empty row or missing busNumber at row {}", row.getRowNum()+1);
                     continue;
                 }
-                // deduplicate by busNumber
+                // update existing by busNumber or create new
                 java.util.Optional<Bus> existing = busRepository.findByBusNumber(busNumber.trim());
+                Bus b;
                 if (existing.isPresent()) {
-                    skipped++;
-                    continue;
+                    b = existing.get();
+                    b.setEngineNumber(getString(row, 1));
+                    b.setRouteName(getString(row, 2));
+                    Integer seats = getInt(row, 3);
+                    if (seats != null) b.setSeatCapacity(seats);
+                    b.setStatus(getString(row, 4));
+                    updated++;
+                } else {
+                    b = new Bus();
+                    b.setBusNumber(busNumber.trim());
+                    b.setEngineNumber(getString(row, 1));
+                    b.setRouteName(getString(row, 2));
+                    Integer seats = getInt(row, 3);
+                    if (seats != null) b.setSeatCapacity(seats);
+                    b.setStatus(getString(row, 4));
                 }
-                Bus b = new Bus();
-                b.setBusNumber(busNumber.trim());
-                b.setEngineNumber(getString(row, 1));
-                b.setRouteName(getString(row, 2));
-                Integer seats = getInt(row, 3);
-                if (seats != null) b.setSeatCapacity(seats);
-                b.setStatus(getString(row, 4));
                 saved.add(busRepository.save(b));
             }
-            return ResponseEntity.ok(new ImportResult(saved.size(), skipped, saved));
+            // created = total saved - updated
+            int created = saved.size() - updated;
+            return ResponseEntity.ok(new ImportResult(created, updated, saved));
         } catch (Exception e) {
             log.error("Failed to import buses", e);
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR).body("import failed: " + e.getMessage());
