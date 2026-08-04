@@ -2,7 +2,6 @@ package com.example.transport.controller;
 
 import com.example.transport.entity.Bus;
 import com.example.transport.service.BusService;
-import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 
@@ -10,9 +9,12 @@ import java.util.List;
 
 @RestController
 @RequestMapping("/api/buses")
-@RequiredArgsConstructor
 public class BusController {
     private final BusService busService;
+
+    public BusController(BusService busService) {
+        this.busService = busService;
+    }
 
     @GetMapping
     public List<Bus> getAllBuses() {

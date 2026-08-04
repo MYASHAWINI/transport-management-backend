@@ -2,15 +2,17 @@ package com.example.transport.service;
 
 import com.example.transport.entity.Bus;
 import com.example.transport.repository.BusRepository;
-import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
 import java.util.List;
 
 @Service
-@RequiredArgsConstructor
 public class BusService {
     private final BusRepository repository;
+
+    public BusService(BusRepository repository) {
+        this.repository = repository;
+    }
 
     public List<Bus> getAllBuses() {
         return repository.findAll();
