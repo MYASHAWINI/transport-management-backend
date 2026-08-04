@@ -2,7 +2,7 @@
 
 ## Run locally
 
-1. Install JDK 21 and Maven.
+1. Install JDK 25 and Maven.
 2. From this folder, run:
    ```bash
    mvn spring-boot:run
